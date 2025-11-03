@@ -1,65 +1,205 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useEffect } from "react";
 
 export default function Home() {
+  const [projectName, setProjectName] = useState("boltai-project");
+  const [prompt, setPrompt] = useState("");
+  const [includeTailwind, setIncludeTailwind] = useState(true);
+  const [generatedHtml, setGeneratedHtml] = useState("");
+  const [message, setMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [fadeIn, setFadeIn] = useState(false);
+
+  // 🔆 Smooth fade-in on mount
+  useEffect(() => {
+    setTimeout(() => setFadeIn(true), 100);
+  }, []);
+
+  async function handleGenerate() {
+    try {
+      setMessage("");
+      setIsLoading(true);
+
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt,
+          projectName,
+          options: { tailwind: includeTailwind },
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage("❌ Failed to generate website.");
+        return;
+      }
+
+      setGeneratedHtml(data.html || "");
+      setMessage("✅ HTML generated successfully!");
+    } catch (err) {
+      console.error(err);
+      setMessage("❌ Something went wrong.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleDownload() {
+    try {
+      setMessage("📦 Preparing your ZIP file...");
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt,
+          projectName,
+          options: { tailwind: includeTailwind },
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.zip) {
+        setMessage("❌ Error generating ZIP file.");
+        return;
+      }
+
+      const bytes = atob(data.zip);
+      const array = Uint8Array.from(bytes, (c) => c.charCodeAt(0));
+      const blob = new Blob([array], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${projectName}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      setMessage("💾 ZIP file downloaded!");
+    } catch (err) {
+      console.error(err);
+      setMessage("❌ Failed to download ZIP.");
+    }
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <main
+      className={`min-h-screen bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-[#0f172a] flex flex-col items-center justify-center text-white p-4 transition-opacity duration-1000 ${
+        fadeIn ? "opacity-100" : "opacity-0"
+      }`}
+    >
+      <div className="relative w-full max-w-2xl">
+        <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-blue-500 via-teal-400 to-blue-600 opacity-25 blur-3xl animate-pulse"></div>
+
+        <div className="relative w-full bg-white/10 backdrop-blur-lg border border-white/20 rounded-2xl shadow-2xl p-8 text-center transition-all duration-500 hover:shadow-blue-500/30 hover:border-blue-400">
+          <h1 className="text-3xl font-bold mb-6 flex items-center justify-center gap-2">
+            ⚡ <span className="text-blue-400">BoltAI</span> Website Builder
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+
+          <div className="space-y-4">
+            <input
+              type="text"
+              placeholder="Project Name"
+              value={projectName}
+              onChange={(e) => setProjectName(e.target.value)}
+              className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:shadow-lg focus:shadow-blue-500/20 transition-all duration-300"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+            <textarea
+              placeholder='Describe your website... e.g. "A portfolio site using TailwindCSS"'
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:shadow-lg focus:shadow-blue-500/20 h-24 transition-all duration-300"
+            />
+
+            <div className="flex items-center justify-center gap-3">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeTailwind}
+                  onChange={() => setIncludeTailwind(!includeTailwind)}
+                  className="accent-blue-500 w-4 h-4"
+                />
+                Include Tailwind CSS
+              </label>
+            </div>
+
+            <div className="flex items-center justify-center gap-3">
+              <button
+                onClick={handleGenerate}
+                disabled={isLoading}
+                className={`${
+                  isLoading
+                    ? "bg-blue-400 cursor-not-allowed"
+                    : "bg-blue-600 hover:bg-blue-500 hover:shadow-blue-500/40"
+                } px-4 py-2 rounded font-semibold flex items-center justify-center gap-2 transition-all duration-300`}
+              >
+                {isLoading ? (
+                  <>
+                    <svg
+                      className="animate-spin h-4 w-4 text-white"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      ></circle>
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                      ></path>
+                    </svg>
+                    Generating...
+                  </>
+                ) : (
+                  "Generate"
+                )}
+              </button>
+
+              <button
+                onClick={handleDownload}
+                disabled={!generatedHtml}
+                className="bg-green-600 hover:bg-green-500 hover:shadow-green-500/40 px-4 py-2 rounded font-semibold disabled:opacity-50 transition-all duration-300"
+              >
+                Download ZIP
+              </button>
+            </div>
+
+            {message && (
+              <p className="text-sm text-gray-300 mt-2 transition-all duration-500">
+                {message}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-8 bg-black/30 rounded-lg p-4 text-left max-h-80 overflow-y-auto border border-white/10 shadow-inner">
+            {generatedHtml ? (
+              <iframe
+                srcDoc={generatedHtml}
+                className="w-full h-80 border border-white/10 rounded-lg"
+              />
+            ) : (
+              <p className="text-gray-400 text-center">
+                Generated HTML (if any) will appear here.
+              </p>
+            )}
+          </div>
+
+          <footer className="mt-6 text-sm text-gray-500 flex flex-col items-center">
+            <div className="w-32 h-[2px] bg-gradient-to-r from-transparent via-blue-500 to-transparent mb-2"></div>
+            Built with ⚡ <span className="text-blue-400 ml-1">BoltAI</span>
+          </footer>
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
